@@ -570,12 +570,25 @@ export const platformLimitLabels: Record<PlatformLimit, string> = {
   api: "API calls",
 };
 
+/** The base of every plan, Free included. Superviews is limited on Free. */
+export const coreFeatures: {
+  label: string;
+  info?: string;
+  /** Per plan id; any plan not listed shows "Included". */
+  values?: Record<string, string>;
+}[] = [
+  { label: "AI features", info: "Atto, the built-in AI assistant, helps you design, build and improve your systems. Usage counts toward your AI credits." },
+  { label: "All views", info: "Grid, Kanban, Calendar and Gantt views on every table." },
+  { label: "Superviews", values: { free: "Limited" } },
+  { label: "MCP connector", info: "Connect Claude and other AI tools to your workspace through MCP. Usage counts toward your API calls." },
+];
+
 export const platformFeatureLabels: Record<
   PlatformFeature,
   { label: string; info?: string }
 > = {
-  snapshots: { label: "Dashboard snapshots" },
   pivots: { label: "Pivots" },
+  snapshots: { label: "Dashboard snapshots" },
   sso: { label: "SSO" },
   audit: { label: "Audit log export" },
   governance: { label: "Governance center" },
@@ -597,7 +610,7 @@ export const platformFeatureLabels: Record<
 export const supportLabels: Record<SupportItem, { label: string; info?: string }> = {
   email: {
     label: "Email support",
-    info: "Standard: replies within 1–2 business days. Priority: faster replies, ahead of the queue.",
+    info: "Standard: replies within 1–2 business days. Priority: faster replies, ahead of the queue. Premium: the fastest replies, with a response-time SLA and onboarding help.",
   },
   dedicated: {
     label: "Dedicated manager",
@@ -638,7 +651,7 @@ export const platformPlans: PlatformPlan[] = [
     yearly: 165 * 12,
     monthly: 165 * 12,
     symbol: "$",
-    blurb: "More records, storage and runs for a growing team.",
+    blurb: "Pivots, priority support and 20× the records of Free.",
     limits: {
       records: "100,000",
       storage: "1 TB",
@@ -647,7 +660,7 @@ export const platformPlans: PlatformPlan[] = [
       api: "100,000 / mo",
     },
     features: {
-      pivots: null,
+      pivots: "Included",
       snapshots: "Manual",
       sso: null,
       audit: null,
@@ -656,7 +669,7 @@ export const platformPlans: PlatformPlan[] = [
       datasets: null,
       forge: null,
     },
-    support: { email: "Standard", dedicated: null },
+    support: { email: "Priority", dedicated: null },
   },
   {
     id: "enterprise",
@@ -683,7 +696,7 @@ export const platformPlans: PlatformPlan[] = [
       datasets: "$1k / table / yr",
       forge: "Add-on · $10k / yr",
     },
-    support: { email: "Priority", dedicated: "Add-on" },
+    support: { email: "Premium", dedicated: "Add-on" },
   },
   {
     id: "scale",
@@ -710,7 +723,7 @@ export const platformPlans: PlatformPlan[] = [
       datasets: "5 tables included",
       forge: "Included",
     },
-    support: { email: "Priority", dedicated: "Add-on" },
+    support: { email: "Premium", dedicated: "Add-on" },
   },
 ];
 
@@ -789,6 +802,10 @@ export const seatTypes: SeatType[] = [
 
 /** Pricing-page questions: agents, seats, Atto and API calls. */
 export const pricingFaqs = [
+  {
+    q: "Are these the real prices?",
+    a: "Yes. Every seat, plan and add-on price is published on this page, and your official quote uses the same figures, before VAT. No hidden fees and no surprise charges. The only things we quote individually are on-premise deployment and a dedicated manager, because they depend on your setup.",
+  },
   {
     q: "Do I pay for AI agents?",
     a: "No. Agents don't need a paid seat. They can have their own identity at no cost, and what they do counts toward your plan's API and MCP allowance.",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Check,
@@ -8,6 +8,7 @@ import {
   Info,
   Minus,
   Plus,
+  X,
 } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { Reveal } from "@/components/ui/reveal";
@@ -15,6 +16,7 @@ import {
   platformPlans,
   platformLimitLabels,
   platformFeatureLabels,
+  coreFeatures,
   supportLabels,
   defaultPlatformId,
   seatTypes,
@@ -129,7 +131,7 @@ function Stepper({
 }
 
 /** Values that read as a yes get the accent; plain figures stay ink. */
-const HIGHLIGHT = /^(Included|Unlimited|Automated|Advanced)$/;
+const HIGHLIGHT = /^(Included|Unlimited|Automated|Advanced|Premium)$/;
 
 function CompareRow({
   label,
@@ -194,6 +196,19 @@ function CompareBlock({ plan }: { plan: PlatformPlan }) {
         ))}
       </div>
       <p className="mt-3 mb-0.5 text-[11.5px] font-semibold text-ink">
+        Core features
+      </p>
+      <div className="border-b border-line">
+        {coreFeatures.map((f) => (
+          <CompareRow
+            key={f.label}
+            label={f.label}
+            info={f.info}
+            value={f.values?.[plan.id] ?? "Included"}
+          />
+        ))}
+      </div>
+      <p className="mt-3 mb-0.5 text-[11.5px] font-semibold text-ink">
         Advanced features
       </p>
       <div>
@@ -223,8 +238,24 @@ function CompareBlock({ plan }: { plan: PlatformPlan }) {
   );
 }
 
-type QuotePayload = {
+/** Matches the team-size choices in the Attoset "Leads" table. */
+const TEAM_SIZES = ["1–10", "11–50", "51–200", "200+"] as const;
+
+const teamSizeFor = (people: number) =>
+  people <= 10 ? "1–10" : people <= 50 ? "11–50" : people <= 200 ? "51–200" : "200+";
+
+/** What the buyer tells us about themselves in the second step. */
+type QuoteDetails = {
   email: string;
+  name: string;
+  company: string;
+  jobTitle: string;
+  teamSize: string;
+  addOns: string[];
+  notes: string;
+};
+
+type QuotePayload = QuoteDetails & {
   plan: string;
   term: BillingTerm;
   currency: string;
@@ -237,29 +268,72 @@ type QuotePayload = {
   seats: Record<string, number>;
   summary: string[];
   submittedAt: string;
+  /** Honeypot: real visitors never fill it. */
+  website: string;
 };
 
+/** One add-on the buyer can ask for, with its reminder text and any listed price. */
+type AddOnOption = { label: string; info?: string; price?: string };
+
+const field =
+  "h-10 w-full rounded-lg border border-line bg-white px-3 text-[14px] text-ink placeholder:text-faint focus:border-ink focus:outline-none";
+
 /**
- * Email capture for a formal quote. Posts to the Attoset form when an endpoint
- * is configured; falls back to a prefilled mail so a request is never lost.
+ * The quote panel shows one button. It opens a form window that asks who the
+ * buyer is and which add-ons they want. Posts to the Attoset form; falls back
+ * to a prefilled mail so a request is never lost.
  */
-function QuoteRequest({ build }: { build: (email: string) => QuotePayload }) {
+function QuoteRequest({
+  build,
+  addOns,
+  defaultTeamSize,
+  planName,
+  totalText,
+}: {
+  build: (details: QuoteDetails) => QuotePayload;
+  /** Add-ons the selected tier can buy; empty hides the group. */
+  addOns: AddOnOption[];
+  defaultTeamSize: string;
+  planName: string;
+  /** e.g. "$650 / mo · $7,800 / yr · 60 people" */
+  totalText: string;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [company, setCompany] = useState("");
+  const [jobTitle, setJobTitle] = useState("");
+  const [teamSize, setTeamSize] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [notes, setNotes] = useState("");
+  const [website, setWebsite] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  if (sent) {
-    return (
-      <p className="flex items-center gap-2 text-[13px] text-white/70">
-        <Check className="size-4 shrink-0 text-orange" strokeWidth={2.5} />
-        We&apos;ll send the official quote to {email}.
-      </p>
+  const open = () => dialog.current?.showModal();
+  const close = () => dialog.current?.close();
+
+  const toggle = (label: string) =>
+    setPicked((prev) =>
+      prev.includes(label) ? prev.filter((l) => l !== label) : [...prev, label],
     );
-  }
+  // Only add-ons the current tier offers, in case the tier changed meanwhile.
+  const chosen = picked.filter((l) => addOns.some((a) => a.label === l));
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = build(email);
+    const payload = {
+      ...build({
+        email,
+        name,
+        company,
+        jobTitle,
+        teamSize: teamSize ?? defaultTeamSize,
+        addOns: chosen,
+        notes,
+      }),
+      website,
+    };
 
     if (quoteEndpoint) {
       setBusy(true);
@@ -280,42 +354,269 @@ function QuoteRequest({ build }: { build: (email: string) => QuotePayload }) {
       }
     }
 
-    const body = [`Quote request from ${email}`, "", ...payload.summary].join(
-      "\n",
+    const body = [
+      `Quote request from ${name} (${email}), ${company}`,
+      "",
+      ...payload.summary,
+    ].join("\n");
+    window.location.assign(
+      `mailto:${quoteEmail}?subject=${encodeURIComponent(
+        "Official quote request",
+      )}&body=${encodeURIComponent(body)}`,
     );
-    window.location.href = `mailto:${quoteEmail}?subject=${encodeURIComponent(
-      "Official quote request",
-    )}&body=${encodeURIComponent(body)}`;
     setSent(true);
   };
 
+  const label = "mb-1.5 block text-[12.5px] font-medium text-ink";
+  const optional = <span className="font-normal text-faint">(optional)</span>;
+
   return (
-    <form onSubmit={send} className="flex w-full flex-wrap gap-2 sm:w-auto">
-      <label htmlFor="quote-email" className="sr-only">
-        Email for an official quote
-      </label>
-      <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-        <input
-          id="quote-email"
-          type="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="Email for an official quote"
-          className="h-9 min-w-[220px] flex-1 rounded-lg border border-white/20 bg-transparent px-3 text-[13.5px] text-white placeholder:text-white/35 focus:border-white/50 focus:outline-none"
-        />
+    <>
+      {sent ? (
+        <p className="flex items-center gap-2 text-[13px] text-white/70">
+          <Check className="size-4 shrink-0 text-orange" strokeWidth={2.5} />
+          Quote requested. We&apos;ll email {email}.
+        </p>
+      ) : (
         <button
-          type="submit"
-          disabled={busy}
-          className="group inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-4 text-[13px] font-semibold text-ink transition-colors hover:bg-white/90 disabled:opacity-60"
+          type="button"
+          onClick={open}
+          className="group inline-flex h-10 items-center gap-1.5 rounded-lg bg-white px-5 text-[13.5px] font-semibold text-ink transition-colors hover:bg-white/90"
         >
-          {busy ? "Sending…" : "Request official quote"}
-          {!busy && (
-            <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-          )}
+          Request official quote
+          <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
         </button>
-      </div>
-    </form>
+      )}
+
+      <dialog
+        ref={dialog}
+        aria-labelledby="quote-title"
+        onClick={(e) => {
+          // A click on the dimmed backdrop lands on the dialog itself.
+          if (e.target === e.currentTarget) close();
+        }}
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100%-2rem))] overflow-y-auto rounded-2xl bg-white p-0 text-ink shadow-card backdrop:bg-ink/50 backdrop:backdrop-blur-[2px]"
+      >
+        <div className="p-6 sm:p-7">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2
+                id="quote-title"
+                className="font-display text-xl font-semibold tracking-display"
+              >
+                {sent ? "Quote requested" : "Request an official quote"}
+              </h2>
+              <p className="mt-1 text-[13.5px] text-muted">
+                {planName} platform · {totalText}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Close"
+              className="-mr-2 -mt-1 flex size-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-warm hover:text-ink"
+            >
+              <X className="size-4.5" strokeWidth={1.75} />
+            </button>
+          </div>
+
+          {sent ? (
+            <div className="mt-6">
+              <p className="flex items-start gap-2 text-[14.5px] leading-relaxed text-ink-soft">
+                <Check
+                  className="mt-0.5 size-4.5 shrink-0 text-orange"
+                  strokeWidth={2.5}
+                />
+                Thanks{name ? `, ${name.split(" ")[0]}` : ""}. We&apos;ll send
+                your official quote to {email}.
+              </p>
+              <button
+                type="button"
+                onClick={close}
+                className="mt-6 inline-flex h-10 items-center rounded-lg bg-ink px-5 text-[13.5px] font-semibold text-white transition-colors hover:bg-ink/90"
+              >
+                Done
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={send} className="mt-6">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <label htmlFor="quote-email" className={label}>
+                    Work email
+                  </label>
+                  <input
+                    id="quote-email"
+                    type="email"
+                    required
+                    autoFocus
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className={field}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="quote-name" className={label}>
+                    Name
+                  </label>
+                  <input
+                    id="quote-name"
+                    required
+                    autoComplete="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className={field}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="quote-company" className={label}>
+                    Company
+                  </label>
+                  <input
+                    id="quote-company"
+                    required
+                    autoComplete="organization"
+                    value={company}
+                    onChange={(e) => setCompany(e.target.value)}
+                    className={field}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="quote-job" className={label}>
+                    Job title {optional}
+                  </label>
+                  <input
+                    id="quote-job"
+                    autoComplete="organization-title"
+                    value={jobTitle}
+                    onChange={(e) => setJobTitle(e.target.value)}
+                    className={field}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="quote-size" className={label}>
+                    Company size
+                  </label>
+                  <select
+                    id="quote-size"
+                    value={teamSize ?? defaultTeamSize}
+                    onChange={(e) => setTeamSize(e.target.value)}
+                    className={field}
+                  >
+                    {TEAM_SIZES.map((t) => (
+                      <option key={t} value={t}>
+                        {t} people
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {addOns.length > 0 && (
+                <fieldset className="mt-5">
+                  <legend className={label}>
+                    Add-ons you&apos;re interested in {optional}
+                  </legend>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {addOns.map((a) => {
+                      const on = chosen.includes(a.label);
+                      return (
+                        <label
+                          key={a.label}
+                          className={cn(
+                            "flex cursor-pointer gap-2.5 rounded-xl border p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-orange/40",
+                            on
+                              ? "border-ink bg-warm"
+                              : "border-line hover:border-line-strong",
+                          )}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={on}
+                            onChange={() => toggle(a.label)}
+                            className="sr-only"
+                          />
+                          <span
+                            aria-hidden
+                            className={cn(
+                              "mt-px flex size-4 shrink-0 items-center justify-center rounded border transition-colors",
+                              on
+                                ? "border-ink bg-ink text-white"
+                                : "border-line-strong bg-white",
+                            )}
+                          >
+                            {on && <Check className="size-3" strokeWidth={3} />}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-baseline justify-between gap-2">
+                              <span className="text-[13.5px] font-medium text-ink">
+                                {a.label}
+                              </span>
+                              {a.price && (
+                                <span className="shrink-0 text-[12px] font-medium text-muted">
+                                  {a.price}
+                                </span>
+                              )}
+                            </span>
+                            {a.info && (
+                              <span className="mt-1 block text-[12px] leading-snug text-muted">
+                                {a.info}
+                              </span>
+                            )}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+              )}
+
+              <div className="mt-5">
+                <label htmlFor="quote-notes" className={label}>
+                  Anything else? {optional}
+                </label>
+                <textarea
+                  id="quote-notes"
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Timeline, number of data set tables, where you'd host on-premise…"
+                  className="w-full rounded-lg border border-line bg-white px-3 py-2 text-[14px] text-ink placeholder:text-faint focus:border-ink focus:outline-none"
+                />
+              </div>
+
+              {/* Honeypot: hidden from people, filled by bots. */}
+              <input
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+                className="hidden"
+              />
+
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-[12px] text-faint">
+                  No commitment. We&apos;ll email you a formal quote.
+                </p>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="group inline-flex h-10 items-center gap-1.5 rounded-lg bg-orange px-5 text-[13.5px] font-semibold text-white transition-colors hover:bg-orange/90 disabled:opacity-60"
+                >
+                  {busy ? "Sending…" : "Send quote request"}
+                  {!busy && (
+                    <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                  )}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      </dialog>
+    </>
   );
 }
 
@@ -381,11 +682,28 @@ export function PricingSection() {
   const setCount = (id: string, n: number) =>
     setCounts((prev) => ({ ...prev, [id]: n }));
 
-  const buildPayload = (email: string): QuotePayload => {
+  // Anything the tier sells as an add-on (priced or quoted) can be requested.
+  const isAddOn = (v: string | null) => !!v && /^(Add-on|\$)/.test(v);
+  // "Add-on · $10k / yr" → "$10k / yr"; a bare "Add-on" has no listed price.
+  const priceOf = (v: string) =>
+    v === "Add-on" ? undefined : v.replace(/^Add-on · /, "");
+  const addOns: AddOnOption[] = [
+    ...(Object.keys(platformFeatureLabels) as PlatformFeature[])
+      .filter((k) => isAddOn(plan.features[k]))
+      .map((k) => ({
+        ...platformFeatureLabels[k],
+        price: priceOf(plan.features[k]!),
+      })),
+    ...(Object.keys(supportLabels) as SupportItem[])
+      .filter((k) => isAddOn(plan.support[k]))
+      .map((k) => ({ ...supportLabels[k], price: priceOf(plan.support[k]!) })),
+  ];
+
+  const buildPayload = (details: QuoteDetails): QuotePayload => {
     const totalMonth = platformYear / 12 + seatsMonth;
     const totalYear = platformYear + seatsYear;
     return {
-      email,
+      ...details,
       plan: plan.name,
       term: effectiveTerm,
       currency: "USD",
@@ -405,8 +723,13 @@ export function PricingSection() {
         ),
         `Total: ${money(totalMonth)} per month, ${money(totalYear)} per year, ${peopleText}`,
         `USD excluding VAT, ${effectiveTerm} rates`,
+        ...(details.addOns.length
+          ? ["", `Add-ons requested: ${details.addOns.join(", ")}`]
+          : []),
+        ...(details.notes.trim() ? ["", `Notes: ${details.notes.trim()}`] : []),
       ],
       submittedAt: new Date().toISOString(),
+      website: "",
     };
   };
 
@@ -622,7 +945,13 @@ export function PricingSection() {
                   excl. VAT
                   {pricesProvisional && ", provisional until February 2027"}.
                 </p>
-                <QuoteRequest build={buildPayload} />
+                <QuoteRequest
+                  build={buildPayload}
+                  addOns={addOns}
+                  defaultTeamSize={teamSizeFor(people)}
+                  planName={plan.name}
+                  totalText={`${money(shownMonth)} / mo · ${money(shownYear)} / yr · ${peopleText}`}
+                />
               </div>
             </div>
           </Reveal>
