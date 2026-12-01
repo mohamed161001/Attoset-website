@@ -558,6 +558,7 @@ export type PlatformFeature =
   | "audit"
   | "governance"
   | "onprem"
+  | "onpremUpkeep"
   | "datasets"
   | "forge";
 
@@ -577,15 +578,16 @@ export const coreFeatures: {
   /** Per plan id; any plan not listed shows "Included". */
   values?: Record<string, string>;
 }[] = [
-  { label: "AI features", info: "Atto, the built-in AI assistant, helps you design, build and improve your systems. Usage counts toward your AI credits." },
+  { label: "AI features", info: "Atto, the built-in AI assistant, and AttoFill. AI agents are coming soon. Usage counts toward your AI credits." },
+  { label: "MCP connector", info: "Connect Claude and other AI tools to your workspace through MCP. Usage counts toward your API calls." },
   { label: "All views", info: "Grid, Kanban, Calendar and Gantt views on every table." },
   { label: "Superviews", values: { free: "Limited" } },
-  { label: "MCP connector", info: "Connect Claude and other AI tools to your workspace through MCP. Usage counts toward your API calls." },
 ];
 
 export const platformFeatureLabels: Record<
   PlatformFeature,
-  { label: string; info?: string }
+  /** soon: not shipped yet; shows a "Soon" tag next to the name. */
+  { label: string; info?: string; soon?: boolean }
 > = {
   pivots: { label: "Pivots" },
   snapshots: { label: "Dashboard snapshots" },
@@ -593,16 +595,24 @@ export const platformFeatureLabels: Record<
   audit: { label: "Audit log export" },
   governance: { label: "Governance center" },
   onprem: {
+    soon: true,
     label: "On-premise",
-    info: "Coming soon. Run Attoset on your own servers for full data sovereignty. Deployment and maintenance are quoted per customer.",
+    info: "Coming soon. Run Attoset on your own servers for full data sovereignty. Covers the deployment: included in Scale, quoted per customer on Enterprise.",
+  },
+  onpremUpkeep: {
+    soon: true,
+    label: "On-prem maintenance",
+    info: "Coming soon. Maintenance and version upgrades for your on-premise install, handled by our team. Quoted per customer.",
   },
   datasets: {
+    soon: true,
     label: "Data sets",
-    info: "Keep very large data sets in sync, millions of rows from your warehouse, ERP or files, then filter and look up just the records each table needs.",
+    info: "Coming soon. Keep very large data sets in sync, millions of rows from your warehouse, ERP or files, then filter and look up just the records each table needs.",
   },
   forge: {
+    soon: true,
     label: "AttoForge",
-    info: "Build one blueprint and clone it into a managed instance for every client, team or location, all rolling up into one portfolio view. Beta from Q1 2027.",
+    info: "Build one blueprint and clone it into a managed instance for every client, team or location, all rolling up into one portfolio view. Coming soon, with a beta from Q1 2027.",
   },
 };
 
@@ -640,6 +650,7 @@ export const platformPlans: PlatformPlan[] = [
       audit: null,
       governance: null,
       onprem: null,
+      onpremUpkeep: null,
       datasets: null,
       forge: null,
     },
@@ -666,6 +677,7 @@ export const platformPlans: PlatformPlan[] = [
       audit: null,
       governance: null,
       onprem: null,
+      onpremUpkeep: null,
       datasets: null,
       forge: null,
     },
@@ -693,6 +705,7 @@ export const platformPlans: PlatformPlan[] = [
       audit: "Included",
       governance: "Basic",
       onprem: "Add-on",
+      onpremUpkeep: "Add-on",
       datasets: "$1k / table / yr",
       forge: "Add-on · $10k / yr",
     },
@@ -720,6 +733,7 @@ export const platformPlans: PlatformPlan[] = [
       audit: "Included",
       governance: "Advanced",
       onprem: "Included",
+      onpremUpkeep: "Add-on",
       datasets: "5 tables included",
       forge: "Included",
     },
@@ -803,8 +817,8 @@ export const seatTypes: SeatType[] = [
 /** Pricing-page questions: agents, seats, Atto and API calls. */
 export const pricingFaqs = [
   {
-    q: "Are these the real prices?",
-    a: "Yes. Every seat, plan and add-on price is published on this page, and your official quote uses the same figures, before VAT. No hidden fees and no surprise charges. The only things we quote individually are on-premise deployment and a dedicated manager, because they depend on your setup.",
+    q: "Are these the published prices?",
+    a: "Yes. Every seat, plan and add-on price is on this page, and your official quote uses the same figures, before VAT. They're provisional until the public beta in February 2027, when we confirm them. No hidden fees and no surprise charges. The only things we quote individually are on-premise deployment and maintenance, and a dedicated manager, because they depend on your environment.",
   },
   {
     q: "Do I pay for AI agents?",

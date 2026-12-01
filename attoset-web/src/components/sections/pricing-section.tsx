@@ -133,6 +133,15 @@ function Stepper({
 /** Values that read as a yes get the accent; plain figures stay ink. */
 const HIGHLIGHT = /^(Included|Unlimited|Automated|Advanced|Premium)$/;
 
+/** Marks something not shipped yet, next to its name. */
+function SoonTag() {
+  return (
+    <span className="rounded-full bg-warm px-1.5 py-px text-[9.5px] font-medium leading-tight text-muted ring-1 ring-inset ring-line">
+      Soon
+    </span>
+  );
+}
+
 function CompareRow({
   label,
   info,
@@ -144,7 +153,7 @@ function CompareRow({
 }) {
   return (
     <div className="group/row relative flex items-center justify-between gap-3 border-b border-line py-1.5 last:border-b-0">
-      <span className="flex items-center gap-1 text-muted">
+      <span className="flex min-w-0 items-center gap-1 text-muted">
         {label}
         {info && (
           <>
@@ -212,14 +221,31 @@ function CompareBlock({ plan }: { plan: PlatformPlan }) {
         Advanced features
       </p>
       <div>
-        {(Object.keys(platformFeatureLabels) as PlatformFeature[]).map((k) => (
-          <CompareRow
-            key={k}
-            label={platformFeatureLabels[k].label}
-            info={platformFeatureLabels[k].info}
-            value={plan.features[k]}
-          />
-        ))}
+        {(Object.keys(platformFeatureLabels) as PlatformFeature[])
+          .filter((k) => !platformFeatureLabels[k].soon)
+          .map((k) => (
+            <CompareRow
+              key={k}
+              label={platformFeatureLabels[k].label}
+              info={platformFeatureLabels[k].info}
+              value={plan.features[k]}
+            />
+          ))}
+      </div>
+      <p className="mt-2 mb-0.5 text-[11px] font-medium text-muted">
+        Coming soon
+      </p>
+      <div>
+        {(Object.keys(platformFeatureLabels) as PlatformFeature[])
+          .filter((k) => platformFeatureLabels[k].soon)
+          .map((k) => (
+            <CompareRow
+              key={k}
+              label={platformFeatureLabels[k].label}
+              info={platformFeatureLabels[k].info}
+              value={plan.features[k]}
+            />
+          ))}
       </div>
       <p className="mt-3 mb-0.5 border-t border-line pt-3 text-[11.5px] font-semibold text-ink">
         Support
@@ -273,7 +299,7 @@ type QuotePayload = QuoteDetails & {
 };
 
 /** One add-on the buyer can ask for, with its reminder text and any listed price. */
-type AddOnOption = { label: string; info?: string; price?: string };
+type AddOnOption = { label: string; info?: string; price?: string; soon?: boolean };
 
 const field =
   "h-10 w-full rounded-lg border border-line bg-white px-3 text-[14px] text-ink placeholder:text-faint focus:border-ink focus:outline-none";
@@ -550,8 +576,9 @@ function QuoteRequest({
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="flex items-baseline justify-between gap-2">
-                              <span className="text-[13.5px] font-medium text-ink">
+                              <span className="flex items-center gap-1.5 text-[13.5px] font-medium text-ink">
                                 {a.label}
+                                {a.soon && <SoonTag />}
                               </span>
                               {a.price && (
                                 <span className="shrink-0 text-[12px] font-medium text-muted">
@@ -561,7 +588,10 @@ function QuoteRequest({
                             </span>
                             {a.info && (
                               <span className="mt-1 block text-[12px] leading-snug text-muted">
-                                {a.info}
+                                {/* The Soon tag already says it. */}
+                                {a.soon
+                                  ? a.info.replace(/^Coming soon\.\s*/, "")
+                                  : a.info}
                               </span>
                             )}
                           </span>
