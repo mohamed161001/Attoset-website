@@ -506,110 +506,207 @@ export const integrations = [
 export const showPrices = true;
 
 /**
+ * Meeting mode: platform prices read 0 / $ / $$ / $$$ until someone presses P
+ * (or double-clicks the "Platform" heading). For live meetings only; keep off
+ * on the public site.
+ */
+export const pricingMeetingMode = false;
+
+/**
  * The figures are published but not yet contractual: they are confirmed with
- * the public beta in January 2027. Flip this off then and the notice below the
- * plans disappears; nothing else has to change.
+ * the public beta in February 2027. Flip this off then and the notice below the
+ * quote disappears; nothing else has to change.
  */
 export const pricesProvisional = true;
 
-/** What the workspace costs — one platform fee, which includes API and MCP usage. */
+/**
+ * Monthly billing rates are not set yet, so the Yearly / Monthly toggle is
+ * hidden and every quote uses yearly rates. When real monthly figures exist,
+ * fill in each `monthly` value below and turn this on.
+ */
+export const monthlyBillingAvailable = false;
+
+export type BillingTerm = "yearly" | "monthly";
+
+/** What the platform tier costs. Billed yearly; the page shows the yearly figure first. */
 export type PlatformPlan = {
+  id: string;
   name: string;
-  /**
-   * Monthly USD. Formatted for display and summed by the estimator.
-   * null while a plan's price is still being set: the card reads "In the works"
-   * and the estimator leaves the platform fee out of the total.
-   */
-  amount: number | null;
-  cadence: string;
+  /** USD per year, written as the monthly fee × 12 so the monthly figure stays exact. */
+  yearly: number;
+  /** USD per year when billed monthly. Placeholder (= yearly) until monthly rates are set. */
+  monthly: number;
+  /** Stands in for the price while meeting mode hides it. */
+  symbol: string;
   /** Kept to two lines on the card. */
   blurb: string;
-  /** Included API calls, as shown, e.g. "50,000 / mo". null while it is being set. */
-  apiCalls: string | null;
-  /** Amounts that differ by plan. API calls are appended from apiCalls. */
-  limits: { label: string; value: string }[];
-  /**
-   * What the higher plans add, one value per advancedFeatures entry and in the
-   * same order. null means the plan does not have it.
-   */
-  advanced: (string | null)[];
-  tags?: string[];
-  /** The plan the estimator starts on. */
-  featured?: boolean;
+  badge?: string;
+  /** One value per platformLimitLabels key. */
+  limits: Record<PlatformLimit, string>;
+  /** One value per platformFeatureLabels key. null means the plan does not have it. */
+  features: Record<PlatformFeature, string | null>;
+  /** One value per supportLabels key. */
+  support: Record<SupportItem, string | null>;
 };
 
-/** Shown under the limits as their own group, on every card so the rows line up. */
-export const advancedFeatures = ["Pivots", "AttoForge"];
+export type PlatformLimit = "records" | "storage" | "runs" | "credits" | "api";
+export type SupportItem = "email" | "dedicated";
+export type PlatformFeature =
+  | "pivots"
+  | "snapshots"
+  | "sso"
+  | "audit"
+  | "governance"
+  | "datasets"
+  | "forge";
+
+/** Rows of the "Compare plans" table, in order. */
+export const platformLimitLabels: Record<PlatformLimit, string> = {
+  records: "Total records",
+  storage: "Storage",
+  runs: "Automation runs",
+  credits: "AI credits",
+  api: "API calls",
+};
+
+export const platformFeatureLabels: Record<
+  PlatformFeature,
+  { label: string; info?: string }
+> = {
+  snapshots: { label: "Dashboard snapshots" },
+  pivots: { label: "Pivots" },
+  sso: { label: "SSO" },
+  audit: { label: "Audit log export" },
+  governance: { label: "Governance center" },
+  datasets: {
+    label: "Data sets",
+    info: "Keep very large data sets in sync, millions of rows from your warehouse, ERP or files, then filter and look up just the records each table needs.",
+  },
+  forge: {
+    label: "AttoForge",
+    info: "Build one blueprint and clone it into a managed instance for every client, team or location, all rolling up into one portfolio view. Beta from Q1 2027.",
+  },
+};
+
+/** Rows of the "Support" group under the advanced features. */
+export const supportLabels: Record<SupportItem, { label: string; info?: string }> = {
+  email: {
+    label: "Email support",
+    info: "Standard: replies within 1–2 business days. Priority: faster replies, ahead of the queue.",
+  },
+  dedicated: {
+    label: "Dedicated manager",
+    info: "A named account manager, a response-time SLA and guided setup.",
+  },
+};
 
 export const platformPlans: PlatformPlan[] = [
   {
+    id: "free",
     name: "Free",
-    amount: 0,
-    cadence: "/ mo",
-    apiCalls: "1,000 / mo",
-    featured: true,
-    blurb: "Free for good. For a solo user or a small team.",
-    limits: [
-      { label: "Total records", value: "5,000" },
-      { label: "Storage", value: "10 GB" },
-      { label: "Automation runs", value: "500 / mo" },
-      { label: "Atto credits", value: "5,000 / mo" },
-    ],
-    advanced: [null, null],
+    yearly: 0,
+    monthly: 0,
+    symbol: "0",
+    blurb: "The full platform, free. Built for real business work, not a trial.",
+    limits: {
+      records: "5,000",
+      storage: "2 GB",
+      runs: "500 / mo",
+      credits: "2,000 / mo",
+      api: "1,000 / mo",
+    },
+    features: {
+      pivots: null,
+      snapshots: null,
+      sso: null,
+      audit: null,
+      governance: null,
+      datasets: null,
+      forge: null,
+    },
+    support: { email: "Standard", dedicated: null },
   },
   {
-    name: "Starter",
-    amount: 100,
-    cadence: "/ mo",
-    apiCalls: "50,000 / mo",
-    blurb: "More records, storage and runs for a growing team.",
-    limits: [
-      { label: "Total records", value: "100,000" },
-      { label: "Storage", value: "100 GB" },
-      { label: "Automation runs", value: "2,500 / mo" },
-      { label: "Atto credits", value: "20,000 / mo" },
-    ],
-    advanced: [null, null],
-  },
-  {
+    id: "growth",
     name: "Growth",
-    amount: 249,
-    cadence: "/ mo",
-    apiCalls: "250,000 / mo",
-    tags: ["Coming soon"],
-    blurb: "SSO, audit export and room for many processes.",
-    limits: [
-      { label: "Total records", value: "500,000" },
-      { label: "Storage", value: "1 TB" },
-      { label: "Automation runs", value: "25,000 / mo" },
-      { label: "Atto credits", value: "100,000 / mo" },
-    ],
-    advanced: ["Included", "Add-on"],
+    yearly: 165 * 12,
+    monthly: 165 * 12,
+    symbol: "$",
+    blurb: "More records, storage and runs for a growing team.",
+    limits: {
+      records: "100,000",
+      storage: "1 TB",
+      runs: "25,000 / mo",
+      credits: "20,000 / mo",
+      api: "100,000 / mo",
+    },
+    features: {
+      pivots: null,
+      snapshots: "Manual",
+      sso: null,
+      audit: null,
+      governance: null,
+      datasets: null,
+      forge: null,
+    },
+    support: { email: "Standard", dedicated: null },
   },
   {
+    id: "enterprise",
+    name: "Enterprise",
+    yearly: 330 * 12,
+    monthly: 330 * 12,
+    symbol: "$$",
+    badge: "Coming soon",
+    blurb: "SSO, dashboard snapshots and room for many processes.",
+    limits: {
+      records: "500,000",
+      storage: "5 TB",
+      runs: "100,000 / mo",
+      credits: "100,000 / mo",
+      api: "1,000,000 / mo",
+    },
+    features: {
+      pivots: "Included",
+      snapshots: "Automated",
+      sso: "Included",
+      audit: "Included",
+      governance: "Basic",
+      datasets: "$1k / table / yr",
+      forge: "Add-on · $10k / yr",
+    },
+    support: { email: "Priority", dedicated: "Add-on" },
+  },
+  {
+    id: "scale",
     name: "Scale",
-    amount: 900,
-    cadence: "/ mo",
-    apiCalls: "Unlimited",
-    tags: ["Coming soon"],
-    blurb: "Advanced repeatable operations and portfolio management.",
-    limits: [
-      { label: "Total records", value: "Unlimited" },
-      { label: "Storage", value: "Unlimited" },
-      { label: "Automation runs", value: "Unlimited" },
-      { label: "Atto credits", value: "250,000 / mo" },
-    ],
-    advanced: ["Included", "Unlimited"],
+    yearly: 20000,
+    monthly: 20000,
+    symbol: "$$$",
+    badge: "Coming soon",
+    blurb: "AttoForge, governance center and audit export.",
+    limits: {
+      records: "Unlimited",
+      storage: "Unlimited",
+      runs: "Unlimited",
+      credits: "250,000 / mo",
+      api: "5,000,000 / mo",
+    },
+    features: {
+      pivots: "Included",
+      snapshots: "Automated",
+      sso: "Included",
+      audit: "Included",
+      governance: "Advanced",
+      datasets: "5 tables included",
+      forge: "Included",
+    },
+    support: { email: "Priority", dedicated: "Add-on" },
   },
 ];
 
-/**
- * Yearly is two months free, so the monthly rate is the yearly rate times 1.2.
- * Stored amounts are the yearly rate expressed per month.
- */
-export const MONTHLY_MULTIPLIER = 1.2;
-export const monthlyRate = (yearly: number) =>
-  Math.round(yearly * MONTHLY_MULTIPLIER);
+/** The tier the quote starts on. */
+export const defaultPlatformId = "free";
 
 /**
  * Where a quote request goes: /api/quote adds it to the Attoset "Leads" table.
@@ -622,56 +719,62 @@ export const quoteEmail = "contact@attoset.com";
 // Job applications and CVs: kept out of contact@ so sales enquiries aren't buried.
 export const careersEmail = "careers@attoset.com";
 
-/** What each seat costs — the same rate on every plan. AI agents don't need one. */
+/** What each seat costs — the same rate on every platform tier. AI agents don't need one. */
 export type SeatType = {
+  id: string;
   name: string;
-  /** Monthly USD per user. */
-  amount: number;
-  cadence?: string;
+  /** USD per user per month, billed yearly. 0 for free seats. */
+  yearly: number;
+  /** USD per user per month, billed monthly. Placeholder (= yearly) until monthly rates are set. */
+  monthly: number;
   desc: string;
   free?: boolean;
-  /** Estimator defaults: where the stepper starts, its floor, and its increment. */
+  /** Where the stepper starts and its floor. */
   defaultCount: number;
   minCount: number;
-  stepBy: number;
 };
+
+/** Highest count any seat stepper accepts. */
+export const maxSeats = 5000;
 
 export const seatTypes: SeatType[] = [
   {
+    id: "full",
     name: "Full seat",
-    amount: 17,
-    cadence: "/ user / mo",
+    yearly: 17,
+    monthly: 17,
     desc: "Builds the system, manages people and permissions.",
     defaultCount: 3,
     minCount: 1,
-    stepBy: 1,
   },
   {
+    id: "light",
     name: "Light seat",
-    amount: 7.5,
-    cadence: "/ user / mo",
+    yearly: 7.5,
+    monthly: 7.5,
     desc: "Updates records, answers automated requests.",
     defaultCount: 12,
     minCount: 0,
-    stepBy: 5,
   },
   {
+    id: "visitor",
     name: "Visitor",
-    amount: 0,
+    yearly: 0,
+    monthly: 0,
     desc: "Views, comments and submits forms. Unlimited on every plan.",
     free: true,
     defaultCount: 25,
     minCount: 0,
-    stepBy: 5,
   },
   {
+    id: "external",
     name: "External seat",
-    amount: 0,
+    yearly: 0,
+    monthly: 0,
     desc: "Light-seat access for clients, suppliers and contractors, at no charge.",
     free: true,
     defaultCount: 5,
     minCount: 0,
-    stepBy: 5,
   },
 ];
 
@@ -683,7 +786,7 @@ export const pricingFaqs = [
   },
   {
     q: "Is Atto included?",
-    a: "Yes. Atto comes with every plan, with a monthly allowance of Atto credits that grows with your plan.",
+    a: "Yes. Atto comes with every plan, with a monthly allowance of AI credits that grows with your plan.",
   },
   {
     q: "Are API calls charged separately?",
@@ -730,7 +833,7 @@ export const faqs = [
   },
   {
     q: "How long does it take to get started?",
-    a: "Minutes. Describe what you need to Atto and it drafts your first workspace, tables, and views. You refine from there. Attoset is in closed beta today; signup opens with the public beta in January 2027, and we onboard from the waitlist until then.",
+    a: "Minutes. Describe what you need to Atto and it drafts your first workspace, tables, and views. You refine from there. Attoset is in closed beta today; signup opens with the public beta in February 2027, and we onboard from the waitlist until then.",
   },
 ];
 
