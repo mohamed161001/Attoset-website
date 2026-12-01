@@ -557,6 +557,7 @@ export type PlatformFeature =
   | "sso"
   | "audit"
   | "governance"
+  | "onprem"
   | "datasets"
   | "forge";
 
@@ -578,6 +579,10 @@ export const platformFeatureLabels: Record<
   sso: { label: "SSO" },
   audit: { label: "Audit log export" },
   governance: { label: "Governance center" },
+  onprem: {
+    label: "On-premise",
+    info: "Coming soon. Run Attoset on your own servers for full data sovereignty. Deployment and maintenance are quoted per customer.",
+  },
   datasets: {
     label: "Data sets",
     info: "Keep very large data sets in sync, millions of rows from your warehouse, ERP or files, then filter and look up just the records each table needs.",
@@ -621,6 +626,7 @@ export const platformPlans: PlatformPlan[] = [
       sso: null,
       audit: null,
       governance: null,
+      onprem: null,
       datasets: null,
       forge: null,
     },
@@ -646,6 +652,7 @@ export const platformPlans: PlatformPlan[] = [
       sso: null,
       audit: null,
       governance: null,
+      onprem: null,
       datasets: null,
       forge: null,
     },
@@ -672,6 +679,7 @@ export const platformPlans: PlatformPlan[] = [
       sso: "Included",
       audit: "Included",
       governance: "Basic",
+      onprem: "Add-on",
       datasets: "$1k / table / yr",
       forge: "Add-on · $10k / yr",
     },
@@ -698,6 +706,7 @@ export const platformPlans: PlatformPlan[] = [
       sso: "Included",
       audit: "Included",
       governance: "Advanced",
+      onprem: "Included",
       datasets: "5 tables included",
       forge: "Included",
     },
